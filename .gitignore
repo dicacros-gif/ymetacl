@@ -10,3 +10,10 @@ android/.idea/
 
 # Keep wrapper jar out (CI uses system gradle)
 android/gradle/wrapper/gradle-wrapper.jar
+
+# Python / PyInstaller (windows-exe build)
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec

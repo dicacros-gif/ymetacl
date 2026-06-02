@@ -1,0 +1,51 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - windows-exe
+    paths:
+      - 'windows/**'
+      - '.github/workflows/build_exe.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build EXE
+        run: pyinstaller --onefile --windowed --name YTMeta --paths windows windows/main.py
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ymetacl-windows-exe
+          path: dist/YTMeta.exe
+          if-no-files-found: error
+
+      - name: Publish EXE to Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create windows-latest \
+            dist/YTMeta.exe \
+            --title "YT Meta Windows EXE" \
+            --notes "Auto-built Windows desktop build from commit ${{ github.sha }} (branch windows-exe). Keywords are auto-replaced with synonyms." \
+          || gh release upload windows-latest \
+            dist/YTMeta.exe \
+            --clobber
