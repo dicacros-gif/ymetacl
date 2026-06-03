@@ -1,0 +1,61 @@
+name: Build macOS App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - macos-app
+    paths:
+      - 'macos/**'
+      - '.github/workflows/build_macos.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify tkinter is present
+        run: python -c "import tkinter; print('Tk', tkinter.TkVersion)"
+
+      - name: Install PyInstaller
+        run: pip install pyinstaller
+
+      - name: Build .app
+        run: pyinstaller --windowed --name YTMeta --paths macos macos/main.py
+
+      - name: Ad-hoc codesign (lets it run on Apple Silicon without "damaged" errors)
+        run: |
+          codesign --force --deep --sign - dist/YTMeta.app
+          codesign --verify --deep --strict dist/YTMeta.app || true
+
+      - name: Zip the .app bundle (ditto preserves structure and symlinks)
+        run: ditto -c -k --keepParent dist/YTMeta.app dist/YTMeta.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ymetacl-macos-app
+          path: dist/YTMeta.zip
+          if-no-files-found: error
+
+      - name: Publish to Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create macos-latest \
+            dist/YTMeta.zip \
+            --title "YT Meta macOS App (long-form)" \
+            --notes "Auto-built macOS .app (Apple Silicon arm64, ad-hoc signed) from commit ${{ github.sha }}. Long-form only; channel videos URL as the final description line." \
+          || gh release upload macos-latest \
+            dist/YTMeta.zip \
+            --clobber
